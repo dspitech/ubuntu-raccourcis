@@ -14,7 +14,7 @@ dynamique, la complétion TAB et une désinstallation propre.
 
 ## Sommaire
 
-**Vous partez de zéro ?** Suivez le [guide complet : de la VM Ubuntu à la mise en ligne](#guide-complet--de-la-vm-ubuntu-à-la-mise-en-ligne).
+**Vous partez de zéro ?** Suivez le [guide complet : de la VM Ubuntu à la mise en ligne](#guide-complet-de-la-vm-ubuntu-à-la-mise-en-ligne).
 
 1. [Aperçu](#aperçu)
 2. [Fonctionnalités](#fonctionnalités)
@@ -41,7 +41,7 @@ dynamique, la complétion TAB et une désinstallation propre.
 
 ---
 
-## Guide complet : de la VM Ubuntu à la mise en ligne
+## Guide complet de la VM Ubuntu à la mise en ligne
 
 Ce guide part de zéro : une VM Ubuntu, aucun dépôt GitHub, et un terminal. Suivez les étapes **dans l'ordre**, dans **le même terminal**. À la fin, le projet est sur GitHub, la version 1.0.0 est publiée et le dépôt APT est en ligne.
 
@@ -50,7 +50,7 @@ Ce guide part de zéro : une VM Ubuntu, aucun dépôt GitHub, et un terminal. Su
 - Un compte GitHub avec une adresse e-mail vérifiée (création sur https://github.com/signup).
 - Une VM Ubuntu avec accès à Internet et un utilisateur qui peut utiliser `sudo`.
 - Un navigateur, sur la VM ou sur n'importe quel autre appareil, pour valider la connexion.
-- L'archive `raccorucis-corrige.zip`.
+- L'archive `raccorucis.zip`.
 
 Le dépôt sera **public** : GitHub Pages demande un abonnement payant pour un dépôt privé. N'y mettez aucun secret.
 
@@ -77,15 +77,15 @@ gh --version
 
 Choisissez **une** méthode.
 
-- Téléchargez l'archive avec le navigateur de la VM, puis : `mv ~/Downloads/raccorucis-corrige.zip ~/` (le dossier peut s'appeler `~/Téléchargements`).
-- Ou envoyez-la depuis votre ordinateur. Sur la VM : `sudo apt install -y openssh-server` puis `hostname -I` pour lire son adresse. Sur votre ordinateur : `scp raccorucis-corrige.zip utilisateur@ADRESSE_IP:~/`
+- Téléchargez l'archive avec le navigateur de la VM, puis : `mv ~/Downloads/raccorucis.zip ~/` (le dossier peut s'appeler `~/Téléchargements`).
+- Ou envoyez-la depuis votre ordinateur. Sur la VM : `sudo apt install -y openssh-server` puis `hostname -I` pour lire son adresse. Sur votre ordinateur : `scp raccorucis.zip utilisateur@ADRESSE_IP:~/`
 - Ou utilisez un dossier partagé de votre logiciel de virtualisation et copiez l'archive dans `~/`.
 
 Puis décompressez et entrez dans le dossier **intérieur**, qui sera la racine du dépôt :
 
 ```bash
 cd ~
-unzip raccorucis-corrige.zip
+unzip raccorucis.zip
 cd ~/raccorucis/ubuntu-raccourcis-1.0.0/ubuntu-raccourcis
 ls -a
 ```
@@ -164,9 +164,11 @@ export GPG_TTY="$(tty)"
 gpg --quick-generate-key "Raccourci APT <$EMAIL>" rsa4096 sign 2y
 CLE="$(gpg --list-secret-keys --with-colons "$EMAIL" | awk -F: '/^fpr/ {print $10; exit}')"
 echo "Empreinte : $CLE"
-gpg --armor --export-secret-keys "$CLE" > ~/private.asc
-chmod 600 ~/private.asc
+[ -n "$CLE" ] && (umask 077; gpg --armor --export-secret-keys "$CLE" > ~/private.asc)
+head -n 1 ~/private.asc
 ```
+
+La dernière commande doit afficher `-----BEGIN PGP PRIVATE KEY BLOCK-----`. Sinon, ne continuez pas : un secret vide produit un dépôt APT non signé, même si le workflow est vert.
 
 Enregistrez la clé dans les secrets du dépôt :
 
@@ -189,6 +191,8 @@ Ne placez **jamais** ce fichier dans le dossier du projet. La clé expire au bou
 ### Étape 8 : activer GitHub Pages et autoriser les tags
 
 ```bash
+echo "DEPOT=[$DEPOT]"   # ne doit pas être vide, sinon refaites l'étape 4
+
 gh api -X POST "repos/$DEPOT/pages" -f build_type=workflow
 
 gh api -X PUT "repos/$DEPOT/environments/github-pages" \
@@ -233,16 +237,25 @@ curl -I "https://$COMPTE.github.io/$NOM/dists/stable/InRelease"
 curl -I "https://$COMPTE.github.io/$NOM/raccourci.gpg"
 ```
 
+Vérifiez aussi que le dépôt a bien été signé :
+
+```bash
+RUN_ID=$(gh run list --repo "$DEPOT" --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
+gh run view "$RUN_ID" --repo "$DEPOT" --log | grep -E "GPG_PRIVATE_KEY:|signé"
+```
+
+Vous devez voir `GPG_PRIVATE_KEY: ***` et `Dépôt signé avec la clé ...`. Si `GPG_PRIVATE_KEY:` est suivi de rien, le secret est vide : refaites l'étape 7.
+
 La release doit contenir `raccourci_1.0.0_all.deb`, `raccourci_latest_all.deb` et `SHA256SUMS`. Les deux commandes `curl` doivent répondre `200`. La première mise en ligne peut prendre quelques minutes. Si votre nom de compte contient des majuscules, l'adresse Pages fonctionne aussi en minuscules.
 
 ### Étape 11 : installer comme vos utilisateurs
 
-Sur la VM ou sur un autre serveur Ubuntu (là, remplacez d'abord `$COMPTE` et `$NOM` par vos valeurs) :
+Sur la VM ou sur un autre serveur Ubuntu (si vous publiez depuis un autre compte, remplacez `dspitech` par le vôtre) :
 
 ```bash
 sudo mkdir -p /etc/apt/keyrings
-curl -fsSL "https://$COMPTE.github.io/$NOM/raccourci.gpg" | sudo tee /etc/apt/keyrings/raccourci.gpg >/dev/null
-echo "deb [signed-by=/etc/apt/keyrings/raccourci.gpg] https://$COMPTE.github.io/$NOM stable main" | sudo tee /etc/apt/sources.list.d/raccourci.list
+curl -fsSL https://dspitech.github.io/ubuntu-raccourcis/raccourci.gpg | sudo tee /etc/apt/keyrings/raccourci.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/raccourci.gpg] https://dspitech.github.io/ubuntu-raccourcis stable main" | sudo tee /etc/apt/sources.list.d/raccourci.list
 sudo apt update
 sudo apt install raccourci
 ```
@@ -280,7 +293,7 @@ gh run view --repo "$DEPOT" --log-failed
 | `Tag ... is not allowed to deploy to github-pages` | Refaites l'étape 8, puis `gh run rerun <identifiant> --failed` |
 | `Get Pages site failed` ou erreur 404 au déploiement | Pages n'est pas activé : étape 8, puis relancez le workflow |
 | `Bad passphrase` pendant la signature | Refaites `gh secret set GPG_PASSPHRASE`, puis relancez le workflow |
-| `NO_PUBKEY` ou dépôt non signé côté client | Vérifiez les secrets (étape 7), relancez le workflow, retéléchargez `raccourci.gpg` |
+| `NO_PUBKEY`, `n'est pas signé` ou erreur 404 sur `raccourci.gpg` | Remplissez de nouveau les secrets (étape 7), relancez avec `gh run rerun <identifiant>`, puis retéléchargez `raccourci.gpg` |
 | `Permission denied` sur un script | Passez par `make` (`make deb`, `make test`) ou lancez `make perms` |
 | Le tag ne correspond pas à `VERSION` | Corrigez `VERSION`, ou supprimez le tag comme ci-dessous |
 
@@ -865,7 +878,7 @@ Fonctionnement :
 
 1. `postinst` ajoute à `/etc/bash.bashrc` et `/etc/zsh/zshrc` un bloc qui source `/usr/share/raccourci/raccourci.sh`. Ce chargeur ne s'active qu'en shell interactif bash ou zsh, lit la configuration, puis source `helpers.sh` et chaque module.
 2. `catalog.awk` parcourt les modules et les fichiers personnalisés et produit le catalogue (catégorie, nom, usage, description, commande). C'est l'unique source pour `list`, `search`, `ui`, la bannière et la référence de ce README.
-3. Un **trigger dpkg** réapplique le bloc si une mise à jour de `bash` ou de `zsh` remplace les fichiers rc ; `/etc/profile.d/raccourci.sh` garde les connexions SSH fonctionnelles entre temps.
+3. Un **trigger dpkg** réapplique le bloc si une mise à jour de `bash` ou de `zsh` remplace les fichiers rc ; `/etc/profile.d/raccourci.sh` garde les connexions SSH fonctionnelles entre-temps.
 
 ## Ajouter un raccourci ou un module
 
@@ -883,7 +896,7 @@ ngxres() {
 - `@desc` est obligatoire : sans lui la fonction est considérée comme interne (utilisez le préfixe `_rc_`).
 - `@cat` choisit la catégorie, `@usage` documente les arguments (`<obligatoire>`, `[facultatif]`).
 - Un nouveau fichier `NN-nom.sh` dans `modules/` est chargé automatiquement.
-- Aliases acceptés (`alias nom='commande'`), annotés de la même façon.
+- Alias acceptés (`alias nom='commande'`), annotés de la même façon.
 - Aides disponibles : `_rc_sudo`, `_rc_need`, `_rc_tool`, `_rc_confirm`, `_rc_has`, `_rc_err`, `_rc_user_exists`.
 
 Relancez `make docs` pour régénérer la référence de ce README, puis `make lint test`. Voir [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -910,20 +923,20 @@ Objectif : que n'importe qui puisse faire `sudo apt update && sudo apt install r
 ### Étape 0 : adapter le projet à votre compte
 
 ```bash
-./scripts/set-owner.sh moncompte/ubuntu-raccourcis
+./scripts/set-owner.sh dspitech/ubuntu-raccourcis
 ```
 
-Remplace `dspitech/ubuntu-raccourcis` (et l'URL Pages) dans tout le projet. Poussez le résultat sur GitHub.
+Remplace l'ancien propriétaire du dépôt (et l'URL Pages) dans tout le projet. Poussez le résultat sur GitHub.
 
 ### Étape 1 : créer une clé de signature GPG
 
 ```bash
-gpg --quick-generate-key "Raccourci APT <vous@exemple.org>" ed25519 sign 5y
+gpg --quick-generate-key "Raccourci APT <vous@exemple.org>" rsa4096 sign 2y
 gpg --list-secret-keys --keyid-format long          # repérez l'empreinte
-gpg --armor --export-secret-keys <EMPREINTE> > private.asc
+gpg --armor --export-secret-keys <EMPREINTE> > ~/private.asc
 ```
 
-Dans GitHub : *Settings > Secrets and variables > Actions*, créez `GPG_PRIVATE_KEY` (contenu de `private.asc`) et, si la clé a une phrase de passe, `GPG_PASSPHRASE`. Supprimez ensuite `private.asc` de votre disque.
+Dans GitHub : *Settings > Secrets and variables > Actions*, créez `GPG_PRIVATE_KEY` (contenu de `~/private.asc`) et, si la clé a une phrase de passe, `GPG_PASSPHRASE`. Supprimez ensuite `~/private.asc` avec `shred -u ~/private.asc`.
 
 ### Étape 2 : activer GitHub Pages
 
@@ -938,7 +951,7 @@ git commit -am "Version 1.0.1" && git tag v1.0.1 && git push && git push --tags
 
 Le workflow `release.yml` construit le `.deb`, publie la release GitHub (avec `SHA256SUMS`), rassemble toutes les versions publiées, génère le dépôt, le signe et le déploie sur Pages.
 
-### Étape 4 (ou à la main) : générer le dépôt localement
+### Autre méthode : générer le dépôt à la main
 
 ```bash
 sudo apt install dpkg-dev apt-utils gnupg
@@ -962,8 +975,8 @@ Résultat dans `public/` : `pool/main/*.deb`, `dists/stable/...`, `raccourci.gpg
 
 ```bash
 sudo mkdir -p /etc/apt/keyrings
-curl -fsSL https://moncompte.github.io/ubuntu-raccourcis/raccourci.gpg | sudo tee /etc/apt/keyrings/raccourci.gpg >/dev/null
-echo "deb [signed-by=/etc/apt/keyrings/raccourci.gpg] https://moncompte.github.io/ubuntu-raccourcis stable main" | sudo tee /etc/apt/sources.list.d/raccourci.list
+curl -fsSL https://dspitech.github.io/ubuntu-raccourcis/raccourci.gpg | sudo tee /etc/apt/keyrings/raccourci.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/raccourci.gpg] https://dspitech.github.io/ubuntu-raccourcis stable main" | sudo tee /etc/apt/sources.list.d/raccourci.list
 sudo apt update && sudo apt install raccourci
 ```
 
