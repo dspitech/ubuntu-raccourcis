@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  qualite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer les outils
+        run: sudo apt-get update && sudo apt-get install -y shellcheck zsh fzf gawk dpkg-dev apt-utils
+      - name: ShellCheck
+        run: make lint
+      - name: Tests
+        run: make test
+      - name: Construire le paquet
+        run: make deb
+      - name: Archiver le paquet
+        uses: actions/upload-artifact@v4
+        with:
+          name: raccourci-deb
+          path: dist/*.deb

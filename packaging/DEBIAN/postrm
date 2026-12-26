@@ -1,0 +1,17 @@
+#!/bin/sh
+# postrm : nettoyage final. Les données personnelles des utilisateurs ne sont jamais touchées.
+set -e
+
+case "$1" in
+  purge)
+    rm -rf /etc/raccourci
+    rm -f /etc/bash.bashrc.pre-raccourci /etc/zsh/zshrc.pre-raccourci
+    ;;
+  remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+    ;;
+  *)
+    echo "postrm appelé avec un argument inconnu : $1" >&2
+    exit 1
+    ;;
+esac
+exit 0

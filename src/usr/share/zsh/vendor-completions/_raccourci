@@ -1,0 +1,46 @@
+#compdef raccourci
+# Complétion zsh pour raccourci
+
+_raccourci() {
+  local -a cmds cats
+  cats=(apt system files network docker git web users disk backup logs tools custom)
+  cmds=(
+    'list:liste les raccourcis'
+    'search:recherche dans les raccourcis'
+    'ui:sélecteur interactif'
+    'run:exécute un raccourci'
+    'which:affiche la définition'
+    'add:ajoute un raccourci personnalisé'
+    'remove:supprime un raccourci personnalisé'
+    'edit:édite les raccourcis personnalisés'
+    'export:exporte les raccourcis personnalisés'
+    'import:importe des raccourcis'
+    'doctor:diagnostic et dépendances'
+    'conflicts:raccourcis masquant une commande'
+    'stats:statistiques par catégorie'
+    'tip:un raccourci au hasard'
+    'motd:affiche la bannière'
+    'config:configuration'
+    'update:met à jour depuis GitHub'
+    'uninstall:désinstalle la suite'
+    'repair:réapplique l intégration shell'
+    'version:version installée'
+    'help:aide'
+  )
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'commande' cmds
+    _describe -t categories 'catégorie' cats
+    return
+  fi
+  case "$words[2]" in
+    list|ls) _values 'option' '-v[afficher les commandes]' $cats ;;
+    doctor) _values 'option' '--fix[installer les dépendances]' '--apps[inclure Docker, Nginx, certbot, Fail2Ban]' '-y[sans confirmation]' ;;
+    update) _values 'option' '--check[vérifier seulement]' '--force[forcer]' '-y[sans confirmation]' ;;
+    uninstall) _values 'option' '--purge[supprimer aussi la configuration]' '--user-data[supprimer vos raccourcis]' '--all-users[tous les comptes]' '-y[sans confirmation]' ;;
+    run|which) compadd -- ${(f)"$(raccourci _names 2>/dev/null)"} ;;
+    config) _values 'sous-commande' list get set edit path ;;
+    export|import) _files ;;
+  esac
+}
+
+_raccourci "$@"

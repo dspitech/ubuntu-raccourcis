@@ -1,0 +1,8 @@
+dist/
+*.deb
+public/
+*.log
+.pre-raccourci
+
+# Clés exportées : ne jamais les versionner
+*.asc

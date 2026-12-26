@@ -1,0 +1,82 @@
+.TH RACCOURCI 1 "2026" "raccourci 1.0.0" "Commandes utilisateur"
+.SH NOM
+raccourci \- pilotez un serveur Ubuntu avec des raccourcis courts
+.SH SYNOPSIS
+.B raccourci
+[\fIcommande\fR] [\fIarguments\fR]
+.SH DESCRIPTION
+.B raccourci
+transforme un serveur Ubuntu en environnement pilotable par des raccourcis de 2 à 5 lettres
+(up, in, un, sys, ports, dps, gs, ...). Les raccourcis sont des fonctions et alias shell chargés
+dans bash et zsh pour tous les utilisateurs. Cette commande permet de les découvrir, les
+chercher, en ajouter et maintenir la suite.
+.SH COMMANDES
+.TP
+.BR list " [-v] [catégorie]"
+Liste les raccourcis. Catégories : apt, system, files, network, docker, git, web, users, disk, backup, logs, tools, custom.
+.TP
+.BR search " mot-clé"
+Recherche dans les noms, commandes et descriptions.
+.TP
+.BR ui " [mot-clé]"
+Sélecteur interactif (fzf si présent, menu natif sinon). Dans le shell, la fonction
+.B r
+exécute la sélection dans la session courante.
+.TP
+.BR run " nom [arguments]"
+Exécute un raccourci depuis un script.
+.TP
+.BR which " nom"
+Affiche la définition d'un raccourci.
+.TP
+.BR add " [--global] [--force] nom \(dqcommande\(dq [\(dqdescription\(dq]"
+Ajoute un raccourci personnalisé dans ~/.raccourci_custom (ou /etc/raccourci/custom.sh avec --global).
+.TP
+.BR remove " [--global] nom"
+Supprime un raccourci personnalisé.
+.TP
+.BR edit ", " export ", " import
+Édite, exporte ou importe les raccourcis personnalisés.
+.TP
+.BR doctor " [--fix] [--apps] [-y]"
+Diagnostic de la machine. --fix installe les dépendances manquantes.
+.TP
+.BR update " [--check] [--force] [-y]"
+Met à jour depuis GitHub (ou le dépôt APT s'il est configuré), avec vérification SHA-256.
+.TP
+.BR uninstall " [--purge] [--user-data] [--all-users] [-y]"
+Désinstalle la suite. --purge retire aussi la configuration.
+.TP
+.BR repair
+Réapplique l'intégration shell et la bannière (root).
+.TP
+.BR config " list|get|set|edit|path"
+Lit ou modifie la configuration.
+.TP
+.BR conflicts ", " stats ", " tip ", " motd ", " version ", " help
+Commandes d'information.
+.SH FICHIERS
+.TP
+.I /usr/share/raccourci/modules/*.sh
+Modules de raccourcis (un fichier par domaine).
+.TP
+.I /etc/raccourci/raccourci.conf
+Configuration globale.
+.TP
+.I ~/.config/raccourci/raccourci.conf
+Configuration de l'utilisateur.
+.TP
+.I ~/.raccourci_custom
+Raccourcis personnalisés.
+.TP
+.I /etc/update-motd.d/99-raccourci
+Bannière affichée à la connexion.
+.SH ENVIRONNEMENT
+.TP
+.B RACCOURCI_DISABLE
+Si défini, aucun raccourci n'est chargé dans le shell.
+.TP
+.B NO_COLOR
+Désactive les couleurs.
+.SH VOIR AUSSI
+README.md dans /usr/share/doc/raccourci.

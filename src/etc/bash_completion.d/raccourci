@@ -1,0 +1,68 @@
+# shellcheck shell=bash
+# /etc/bash_completion.d/raccourci : complétion TAB pour raccourci et ses raccourcis.
+
+_raccourci_cats="apt system files network docker git web users disk backup logs tools custom"
+_raccourci_cmds="list search ui run which add remove edit export import doctor conflicts stats tip motd config update uninstall repair version help"
+
+_raccourci() {
+  local cur prev sub
+  COMPREPLY=()
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  sub="${COMP_WORDS[1]:-}"
+
+  if [ "$COMP_CWORD" -eq 1 ]; then
+    mapfile -t COMPREPLY < <(compgen -W "$_raccourci_cmds $_raccourci_cats" -- "$cur")
+    return 0
+  fi
+  case "$sub" in
+    list|ls)
+      mapfile -t COMPREPLY < <(compgen -W "-v --verbose $_raccourci_cats" -- "$cur") ;;
+    doctor)
+      mapfile -t COMPREPLY < <(compgen -W "--fix --apps --all -y --yes" -- "$cur") ;;
+    update|upgrade)
+      mapfile -t COMPREPLY < <(compgen -W "--check --force -y --yes" -- "$cur") ;;
+    uninstall)
+      mapfile -t COMPREPLY < <(compgen -W "--purge --user-data --all-users -y --yes" -- "$cur") ;;
+    add)
+      if [ "$COMP_CWORD" -le 3 ]; then mapfile -t COMPREPLY < <(compgen -W "--global --force" -- "$cur"); fi ;;
+    edit)
+      mapfile -t COMPREPLY < <(compgen -W "--global" -- "$cur") ;;
+    remove|rm)
+      local names=""
+      if [ -r "$HOME/.raccourci_custom" ]; then names="$(sed -n 's/^# raccourci:begin //p' "$HOME/.raccourci_custom")"; fi
+      mapfile -t COMPREPLY < <(compgen -W "--global $names" -- "$cur") ;;
+    run|which|show)
+      if [ "$COMP_CWORD" -eq 2 ]; then
+        mapfile -t COMPREPLY < <(compgen -W "$(raccourci _names 2>/dev/null)" -- "$cur")
+      fi ;;
+    config)
+      case "$prev" in
+        config) mapfile -t COMPREPLY < <(compgen -W "list get set edit path" -- "$cur") ;;
+        get|set) mapfile -t COMPREPLY < <(compgen -W "RACCOURCI_MOTD RACCOURCI_MOTD_SERVICES RACCOURCI_MOTD_SHORTCUTS RACCOURCI_DISABLED_MODULES RACCOURCI_COLOR RACCOURCI_BACKUP_DIR RACCOURCI_BACKUP_KEEP RACCOURCI_GITHUB_REPO" -- "$cur") ;;
+      esac ;;
+    export|import)
+      mapfile -t COMPREPLY < <(compgen -f -- "$cur") ;;
+  esac
+  return 0
+}
+
+_raccourci_services() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  mapfile -t COMPREPLY < <(compgen -W "$(systemctl list-unit-files --type=service --no-legend --no-pager 2>/dev/null | awk '{sub(/\.service$/, "", $1); print $1}')" -- "$cur")
+}
+
+_raccourci_containers() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  mapfile -t COMPREPLY < <(compgen -W "$(docker ps -a --format '{{.Names}}' 2>/dev/null)" -- "$cur")
+}
+
+_raccourci_users() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  mapfile -t COMPREPLY < <(compgen -W "$(getent passwd | cut -d: -f1)" -- "$cur")
+}
+
+complete -F _raccourci raccourci
+complete -F _raccourci_services st sta sto res ena dis logs
+complete -F _raccourci_containers dlog dsh
+complete -F _raccourci_users udel usudo unsudo ulock uunlock ugrp ukick upass

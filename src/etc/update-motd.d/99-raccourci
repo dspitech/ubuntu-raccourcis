@@ -1,0 +1,100 @@
+#!/bin/sh
+# /etc/update-motd.d/99-raccourci
+# Bannière dynamique de raccourci, exécutée par pam_motd (en root) à chaque connexion.
+# Configuration : /etc/raccourci/raccourci.conf (RACCOURCI_MOTD, RACCOURCI_MOTD_SERVICES,
+# RACCOURCI_MOTD_SHORTCUTS). Les descriptions des raccourcis sont lues dans les modules.
+
+RACCOURCI_MOTD=1
+RACCOURCI_MOTD_SERVICES="ssh ufw fail2ban nginx docker cron"
+RACCOURCI_MOTD_SHORTCUTS="up sys ports dps err"
+if [ -r /etc/raccourci/raccourci.conf ]; then . /etc/raccourci/raccourci.conf; fi
+[ "$RACCOURCI_MOTD" = "1" ] || exit 0
+
+HOME_DIR="${RACCOURCI_HOME:-/usr/share/raccourci}"
+ESC="$(printf '\033')"
+if [ "${RACCOURCI_COLOR:-auto}" = "never" ]; then
+  B=""; D=""; G=""; Y=""; R=""; C=""; N=""
+else
+  B="${ESC}[1m"; D="${ESC}[2m"; G="${ESC}[32m"; Y="${ESC}[33m"; R="${ESC}[31m"; C="${ESC}[36m"; N="${ESC}[0m"
+fi
+
+# Couleur selon un pourcentage
+level() {
+  if [ "$1" -ge 90 ]; then printf '%s' "$R"; elif [ "$1" -ge 70 ]; then printf '%s' "$Y"; else printf '%s' "$G"; fi
+}
+
+# Barre ASCII : bar <pourcentage>
+bar() {
+  n=$(($1 * 20 / 100)); [ "$n" -gt 20 ] && n=20
+  i=0; s=""
+  while [ "$i" -lt 20 ]; do
+    if [ "$i" -lt "$n" ]; then s="${s}#"; else s="${s}."; fi
+    i=$((i + 1))
+  done
+  printf '[%s]' "$s"
+}
+
+# Utilisation CPU sur 0,3 s
+cpu_usage() {
+  read -r _ u1 n1 s1 i1 w1 q1 sq1 _ < /proc/stat
+  sleep 0.3
+  read -r _ u2 n2 s2 i2 w2 q2 sq2 _ < /proc/stat
+  t1=$((u1 + n1 + s1 + i1 + w1 + q1 + sq1)); t2=$((u2 + n2 + s2 + i2 + w2 + q2 + sq2))
+  dt=$((t2 - t1)); di=$(((i2 + w2) - (i1 + w1)))
+  if [ "$dt" -gt 0 ]; then echo $(((100 * (dt - di)) / dt)); else echo 0; fi
+}
+
+HOST="$(hostname)"
+OS="$(. /etc/os-release 2>/dev/null; printf '%s' "${PRETTY_NAME:-Linux}")"
+KERNEL="$(uname -r)"
+UPTIME="$(uptime -p 2>/dev/null | sed 's/^up //')"
+LOAD="$(cut -d' ' -f1-3 /proc/loadavg)"
+IPS="$(hostname -I 2>/dev/null | awk '{ for (i = 1; i <= NF && i <= 3; i++) printf "%s%s", $i, (i < NF && i < 3 ? " " : "") }')"
+CPU="$(cpu_usage)"
+MEM_PCT="$(awk '/MemTotal/ {t = $2} /MemAvailable/ {a = $2} END { if (t > 0) printf "%d", (t - a) * 100 / t; else print 0 }' /proc/meminfo)"
+MEM_TXT="$(awk '/MemTotal/ {t = $2} /MemAvailable/ {a = $2} END { printf "%.1fG / %.1fG", (t - a) / 1048576, t / 1048576 }' /proc/meminfo)"
+DISK_PCT="$(df -P / | awk 'NR == 2 { gsub("%", "", $5); print $5 }')"
+DISK_TXT="$(df -h / | awk 'NR == 2 { print $3 " / " $2 }')"
+USERS="$(who 2>/dev/null | wc -l | tr -d ' ')"
+
+LINE="=============================================================================="
+printf '\n%s%s%s\n' "$C" "$LINE" "$N"
+printf '  %sraccourci%s  %s  %s%s%s\n' "$B" "$N" "$HOST" "$D" "$OS" "$N"
+printf '%s%s%s\n' "$C" "$LINE" "$N"
+printf '  %-11s %-26s %-9s %s\n' "Noyau" "$KERNEL" "Uptime" "$UPTIME"
+printf '  %-11s %s%s %3s%%%s   %-9s %s\n' "CPU" "$(level "$CPU")" "$(bar "$CPU")" "$CPU" "$N" "Charge" "$LOAD"
+printf '  %-11s %s%s %3s%%%s   %s\n' "RAM" "$(level "$MEM_PCT")" "$(bar "$MEM_PCT")" "$MEM_PCT" "$N" "$MEM_TXT"
+printf '  %-11s %s%s %3s%%%s   %s\n' "Disque /" "$(level "$DISK_PCT")" "$(bar "$DISK_PCT")" "$DISK_PCT" "$N" "$DISK_TXT"
+printf '  %-11s %s\n' "IP" "${IPS:-inconnue}"
+
+# Services critiques : seuls les services installés sont affichés
+SVC_OUT=""
+for s in $RACCOURCI_MOTD_SERVICES; do
+  if systemctl cat "$s.service" >/dev/null 2>&1; then
+    if systemctl is-active --quiet "$s" 2>/dev/null; then
+      SVC_OUT="${SVC_OUT}${G}[OK]${N} $s  "
+    else
+      SVC_OUT="${SVC_OUT}${R}[KO]${N} $s  "
+    fi
+  fi
+done
+[ -n "$SVC_OUT" ] && printf '  %-11s %s\n' "Services" "$SVC_OUT"
+
+NOTE="Sessions ouvertes : $USERS"
+if [ -f /var/run/reboot-required ]; then NOTE="$NOTE   ${Y}Redémarrage requis (raccourci : reb)${N}"; fi
+printf '  %s\n' "$NOTE"
+
+# Rappel des raccourcis essentiels, descriptions lues dynamiquement dans les modules
+printf '%s%s%s\n' "$D" "------------------------------------------------------------------------------" "$N"
+printf '  %sRaccourcis essentiels%s\n' "$B" "$N"
+if [ -r "$HOME_DIR/lib/catalog.awk" ]; then
+  awk -f "$HOME_DIR/lib/catalog.awk" "$HOME_DIR"/modules/*.sh 2>/dev/null |
+    awk -F'\t' -v want="$RACCOURCI_MOTD_SHORTCUTS" -v g="$G" -v n="$N" '
+      BEGIN { k = split(want, w, " ") }
+      { d[$2] = $4 }
+      END { for (i = 1; i <= k; i++) if (w[i] in d) printf "    %s%-8s%s %s\n", g, w[i], n, d[w[i]] }
+    ' 2>/dev/null || true
+fi
+printf '\n  Tapez %sraccourci%s pour tout voir, %sr%s pour la recherche interactive.\n' "$B" "$N" "$B" "$N"
+printf '%s%s%s\n\n' "$C" "$LINE" "$N"
+exit 0

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# raccourci : CLI maître de la suite ubuntu-raccourcis.
+# Aucune liste de raccourcis n'est codée ici : tout est lu dans les modules.
+set -euo pipefail
+
+RACCOURCI_HOME="${RACCOURCI_HOME:-/usr/share/raccourci}"
+if [ ! -d "$RACCOURCI_HOME/lib" ]; then
+  printf 'raccourci: installation introuvable (%s)\n' "$RACCOURCI_HOME" >&2
+  exit 1
+fi
+export RACCOURCI_HOME
+
+for _rc_lib in common parser commands ui custom doctor config update uninstall; do
+  # shellcheck source=/dev/null
+  . "$RACCOURCI_HOME/lib/${_rc_lib}.sh"
+done
+unset _rc_lib
+
+rc_usage() {
+  cat <<EOF
+${C_BOLD}raccourci ${RC_VERSION}${C_RESET} : pilotez votre serveur avec des raccourcis de 2 à 5 lettres
+
+${C_BOLD}Usage${C_RESET}
+  raccourci [commande] [arguments]
+
+${C_BOLD}Découvrir${C_RESET}
+  ${C_GREEN}list${C_RESET} [-v] [catégorie]     Liste les raccourcis (apt, system, files, network, docker,
+                           git, web, users, disk, backup, logs, tools, custom)
+  ${C_GREEN}search${C_RESET} <mot-clé>          Recherche dans les noms, commandes et descriptions
+  ${C_GREEN}ui${C_RESET} [mot-clé]  (alias r)   Sélecteur interactif : chercher, choisir, exécuter
+  ${C_GREEN}which${C_RESET} <nom>               Affiche la définition d'un raccourci
+  ${C_GREEN}run${C_RESET} <nom> [args]          Exécute un raccourci depuis un script
+  ${C_GREEN}tip${C_RESET}                       Un raccourci au hasard
+  ${C_GREEN}stats${C_RESET}                     Nombre de raccourcis par catégorie
+  ${C_GREEN}conflicts${C_RESET}                 Raccourcis qui masquent une commande système
+
+${C_BOLD}Raccourcis personnalisés${C_RESET}
+  ${C_GREEN}add${C_RESET} [--global] [--force] <nom> "<commande>" ["<description>"]
+  ${C_GREEN}remove${C_RESET} [--global] <nom>   Supprime un raccourci personnalisé
+  ${C_GREEN}edit${C_RESET} [--global]           Ouvre le fichier dans votre éditeur
+  ${C_GREEN}export${C_RESET} [fichier]          Exporte vos raccourcis      ${C_GREEN}import${C_RESET} <fichier>
+
+${C_BOLD}Maintenance${C_RESET}
+  ${C_GREEN}doctor${C_RESET} [--fix] [--apps] [-y]   Diagnostic ; --fix installe les dépendances manquantes
+  ${C_GREEN}update${C_RESET} [--check] [--force] [-y]  Met à jour depuis GitHub (ou le dépôt APT)
+  ${C_GREEN}uninstall${C_RESET} [--purge] [--user-data] [--all-users] [-y]   Désinstalle la suite
+  ${C_GREEN}repair${C_RESET}                    Réapplique l'intégration shell et la bannière (root)
+  ${C_GREEN}config${C_RESET} list|get|set|edit|path   Configuration
+  ${C_GREEN}motd${C_RESET}                      Affiche la bannière de connexion
+  ${C_GREEN}version${C_RESET}   ${C_GREEN}help${C_RESET}
+
+Documentation : man raccourci   |   https://github.com/${RACCOURCI_GITHUB_REPO}
+EOF
+}
+
+main() {
+  rc_load_config
+  rc_colors
+  local cmd="${1:-list}"
+  if [ $# -gt 0 ]; then shift; fi
+  case "$cmd" in
+    list|ls) rc_cmd_list "$@" ;;
+    search|find) rc_cmd_search "$@" ;;
+    ui|r) rc_cmd_ui "$@" ;;
+    run) rc_cmd_run "$@" ;;
+    which|show) rc_cmd_which "$@" ;;
+    tip) rc_cmd_tip ;;
+    stats) rc_cmd_stats ;;
+    conflicts) rc_cmd_conflicts ;;
+    add) rc_custom_add "$@" ;;
+    remove|rm) rc_custom_remove "$@" ;;
+    edit) rc_custom_edit "$@" ;;
+    export) rc_custom_export "$@" ;;
+    import) rc_custom_import "$@" ;;
+    doctor) rc_cmd_doctor "$@" ;;
+    update|upgrade) rc_cmd_update "$@" ;;
+    uninstall) rc_cmd_uninstall "$@" ;;
+    repair) rc_cmd_repair "$@" ;;
+    config) rc_cmd_config "$@" ;;
+    motd) rc_cmd_motd ;;
+    _names) rc_cmd_names ;;
+    version|-V|--version) rc_cmd_version ;;
+    help|-h|--help) rc_usage ;;
+    *)
+      if rc_is_category "$cmd"; then
+        rc_cmd_list "$cmd" "$@"
+      else
+        die "commande inconnue : $cmd (voir : raccourci help)"
+      fi
+      ;;
+  esac
+}
+
+main "$@"

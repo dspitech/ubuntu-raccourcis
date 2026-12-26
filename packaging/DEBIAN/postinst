@@ -1,0 +1,23 @@
+#!/bin/sh
+# postinst : applique l'intégration shell (bash.bashrc, zshrc) et vérifie la bannière.
+set -e
+
+case "$1" in
+  configure|triggered)
+    if [ -r /usr/share/raccourci/lib/integrate.sh ]; then
+      # shellcheck source=/dev/null
+      . /usr/share/raccourci/lib/integrate.sh
+      rc_integrate_apply
+    fi
+    if [ -f /etc/update-motd.d/99-raccourci ]; then
+      chmod 0755 /etc/update-motd.d/99-raccourci
+    fi
+    ;;
+  abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+  *)
+    echo "postinst appelé avec un argument inconnu : $1" >&2
+    exit 1
+    ;;
+esac
+exit 0

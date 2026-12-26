@@ -1,0 +1,19 @@
+Package: raccourci
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: all
+Installed-Size: @SIZE@
+Depends: bash (>= 4.4), coreutils, gawk | mawk, grep, sed, findutils, procps, iproute2, curl, ca-certificates, sudo, util-linux
+Recommends: fzf, ufw, htop, tree, unzip, bash-completion, git, rsync
+Suggests: docker.io | docker-ce, nginx, certbot, fail2ban, p7zip-full, unrar-free, smartmontools, zsh
+Maintainer: @MAINTAINER@
+Homepage: https://github.com/dspitech/ubuntu-raccourcis
+Description: transforme un serveur Ubuntu en environnement pilotable par raccourcis
+ raccourci fournit plus de 160 raccourcis de 2 a 5 lettres couvrant APT, systemd,
+ fichiers, reseau, pare-feu UFW, SSH, Docker, Git, Nginx, utilisateurs, disques,
+ sauvegardes et journaux, charges dans bash et zsh pour tous les utilisateurs.
+ .
+ Il installe aussi un CLI (raccourci list, search, ui, add, remove, doctor,
+ update, uninstall), une banniere de connexion dynamique, la completion TAB et
+ un selecteur interactif base sur fzf avec repli sur un menu Bash natif.

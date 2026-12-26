@@ -1,0 +1,21 @@
+#!/bin/sh
+# prerm : retire le bloc de chargement avant la suppression des fichiers.
+# Pendant une mise à jour (upgrade), l'intégration est conservée.
+set -e
+
+case "$1" in
+  remove|deconfigure)
+    if [ -r /usr/share/raccourci/lib/integrate.sh ]; then
+      # shellcheck source=/dev/null
+      . /usr/share/raccourci/lib/integrate.sh
+      rc_integrate_remove
+    fi
+    ;;
+  upgrade|failed-upgrade)
+    ;;
+  *)
+    echo "prerm appelé avec un argument inconnu : $1" >&2
+    exit 1
+    ;;
+esac
+exit 0
