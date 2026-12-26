@@ -347,6 +347,7 @@ curl -fsSL https://dspitech.github.io/ubuntu-raccourcis/raccourci.gpg | sudo tee
 echo "deb [signed-by=/etc/apt/keyrings/raccourci.gpg] https://dspitech.github.io/ubuntu-raccourcis stable main" | sudo tee /etc/apt/sources.list.d/raccourci.list
 sudo apt update
 sudo apt install raccourci
+exec bash
 ```
 
 Les mises à jour arrivent ensuite avec `sudo apt upgrade` ou `raccourci update`.
@@ -356,12 +357,14 @@ Les mises à jour arrivent ensuite avec `sudo apt upgrade` ou `raccourci update`
 ```bash
 wget https://github.com/dspitech/ubuntu-raccourcis/releases/latest/download/raccourci_latest_all.deb
 sudo apt install ./raccourci_latest_all.deb
+exec bash
 ```
 
 ### 3. Script `curl | sudo bash`
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dspitech/ubuntu-raccourcis/main/install.sh | sudo bash
+exec bash
 ```
 
 Le script télécharge le dernier paquet, **vérifie sa somme SHA-256**, puis l'installe avec apt.
@@ -369,6 +372,7 @@ Options (après `bash -s --`) : `--version 1.0.0`, `--repo compte/depot`, `--no-
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dspitech/ubuntu-raccourcis/main/install.sh | sudo bash -s -- --version 1.0.0
+exec bash
 ```
 
 Par prudence, vous pouvez lire le script avant de l'exécuter : `curl -fsSL <url> -o install.sh && less install.sh && sudo bash install.sh`.
@@ -380,8 +384,9 @@ git clone https://github.com/dspitech/ubuntu-raccourcis.git
 cd ubuntu-raccourcis
 sudo ./install.sh --local      # construit le paquet puis l'installe
 # ou, étape par étape :
-./build-deb.sh
+sudo ./build-deb.sh
 sudo apt install ./dist/raccourci_1.0.0_all.deb
+exec bash
 ```
 
 Après l'installation, **ouvrez un nouveau terminal** (ou lancez `exec $SHELL`) pour charger les raccourcis.
